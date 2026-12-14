@@ -12,6 +12,11 @@
 ._*
 Thumbs.db
 Desktop.ini
+frontend/node_modules
+backend/node_modules
+node_modules/
+dist/
+package-lock.json
 
 # Editors & IDEs
 .vscode/
