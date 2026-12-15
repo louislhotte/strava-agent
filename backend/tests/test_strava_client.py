@@ -291,3 +291,57 @@ def test_missing_session_raises_401() -> None:
     with pytest.raises(StravaAuthError) as exc:
         asyncio.run(oauth.get_valid_access_token())
     assert exc.value.status_code == 401
+
+
+# --------------------------------------------------------------------------- token persistence
+
+
+def token_response(access: str, refresh: str) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "token_type": "Bearer",
+            "access_token": access,
+            "refresh_token": refresh,
+            "expires_at": int(time.time()) + 21600,
+            "athlete": {"id": 7, "firstname": "Louis", "lastname": "Lhotte"},
+        },
+    )
+
+
+def test_rotated_tokens_survive_restart(isolated_token_store) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return token_response("access-new", "refresh-rotated")
+
+    settings = oauth_settings()  # .env still holds the stale "refresh-1"
+    oauth = StravaOAuth(settings, httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    asyncio.run(oauth.exchange_code("code"))
+
+    assert isolated_token_store.exists()
+    assert isolated_token_store.stat().st_mode & 0o777 == 0o600
+
+    restarted = StravaOAuth(settings, httpx.AsyncClient())
+    assert restarted.tokens.refresh_token == "refresh-rotated"
+    assert restarted.athlete_summary is not None and restarted.athlete_summary.firstname == "Louis"
+    assert asyncio.run(restarted.get_valid_access_token()) == "access-new"
+
+    restarted.clear()
+    assert not isolated_token_store.exists()
+    assert StravaOAuth(settings, httpx.AsyncClient()).tokens.refresh_token == "refresh-1"
+
+
+def test_corrupt_token_store_is_ignored(isolated_token_store) -> None:
+    isolated_token_store.write_text("{not json")
+    oauth = StravaOAuth(oauth_settings(), httpx.AsyncClient())
+    assert oauth.tokens.refresh_token == "refresh-1"
+
+
+def test_token_store_can_be_disabled(isolated_token_store, monkeypatch) -> None:
+    monkeypatch.setenv("STRAVA_TOKEN_STORE_PATH", "off")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return token_response("a", "r")
+
+    oauth = StravaOAuth(oauth_settings(), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    asyncio.run(oauth.exchange_code("code"))
+    assert not isolated_token_store.exists()

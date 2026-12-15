@@ -15,6 +15,7 @@ from app.config import Settings
 from app.schemas import StravaAthlete
 from app.strava.errors import StravaAuthError
 from app.strava.normalize import normalize_athlete
+from app.strava.token_store import StoredSession, TokenStore
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,12 @@ class StravaOAuth:
         )
         self._refresh_lock = asyncio.Lock()
         self.athlete_summary: StravaAthlete | None = None
+        self._store = (
+            TokenStore(settings.strava_token_store_path)
+            if settings.strava_token_store_path
+            else None
+        )
+        self._restore_persisted_session()
 
     @property
     def tokens(self) -> TokenSet:
@@ -110,7 +117,9 @@ class StravaOAuth:
     def clear(self) -> None:
         self._tokens = TokenSet()
         self.athlete_summary = None
-        logger.info("Cleared in-memory Strava OAuth session")
+        if self._store:
+            self._store.clear()
+        logger.info("Cleared Strava OAuth session")
 
     # ------------------------------------------------------------------ internals
 
@@ -161,6 +170,25 @@ class StravaOAuth:
         athlete = data.get("athlete")
         if isinstance(athlete, dict) and athlete.get("id") is not None:
             self.athlete_summary = normalize_athlete(athlete)
+        if self._store:
+            self._store.save(
+                StoredSession(
+                    access_token=self._tokens.access_token,
+                    refresh_token=self._tokens.refresh_token,
+                    expires_at=self._tokens.expires_at,
+                    athlete=self.athlete_summary.model_dump() if self.athlete_summary else None,
+                )
+            )
+
+    def _restore_persisted_session(self) -> None:
+        """Prefer the persisted (most recently rotated) tokens over static .env values."""
+        stored = self._store.load() if self._store else None
+        if stored is None:
+            return
+        self._tokens = TokenSet(stored.access_token, stored.refresh_token, stored.expires_at)
+        if stored.athlete:
+            self.athlete_summary = normalize_athlete(stored.athlete)
+        logger.info("Restored persisted Strava session (expires_at=%s)", stored.expires_at)
 
     def _require_app_credentials(self, action: str) -> None:
         if not self._settings.strava_configured:

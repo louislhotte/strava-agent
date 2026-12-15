@@ -11,6 +11,14 @@ from app.schemas import ActivityMap, StravaActivitySummary
 TODAY = date(2026, 12, 15)
 
 
+@pytest.fixture(autouse=True)
+def isolated_token_store(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    """Never read or write the developer's real persisted Strava session in tests."""
+    path = tmp_path / "strava_session.json"
+    monkeypatch.setenv("STRAVA_TOKEN_STORE_PATH", str(path))
+    return path
+
+
 @pytest.fixture
 def settings() -> Settings:
     """Settings isolated from the developer's real .env file."""
