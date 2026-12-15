@@ -1,3 +1,10 @@
+const RUN_SPORTS = new Set(['Run', 'TrailRun', 'VirtualRun']);
+
+/** Running sports: the only ones where pace-based metrics such as EF are comparable. */
+export function isRunSport(sport: string): boolean {
+  return RUN_SPORTS.has(sport);
+}
+
 export function formatPaceFromSpeed(speedMps: number, sportType: string): string {
   if (!Number.isFinite(speedMps) || speedMps <= 0.1) {
     return '—';
