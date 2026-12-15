@@ -19,6 +19,13 @@ dist/
 package-lock.json
 *.tsbuildinfo
 
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
 # Editors & IDEs
 .vscode/
 .idea/
