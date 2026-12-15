@@ -198,6 +198,8 @@ class StravaApiClient:
             activity=normalize_activity(detail_raw),
             description=detail_raw.get("description") or None,
             gear_name=(detail_raw.get("gear") or {}).get("name"),
+            device_name=detail_raw.get("device_name") or None,
+            polyline=(detail_raw.get("map") or {}).get("polyline") or None,
             splits_metric=normalize_splits(detail_raw.get("splits_metric")),
             streams=normalize_streams(streams_raw),
         )

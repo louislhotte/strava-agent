@@ -112,6 +112,9 @@ class ActivityStreamPoint(_Model):
     velocity_mps: float
     pace_sec_per_km: int | None
     grade_percent: float
+    cadence: int | None = None
+    watts: int | None = None
+    latlng: tuple[float, float] | None = None
 
 
 class ActivityDetailBundle(_Model):
@@ -120,6 +123,8 @@ class ActivityDetailBundle(_Model):
     activity: StravaActivitySummary
     description: str | None
     gear_name: str | None
+    device_name: str | None = None
+    polyline: str | None = None
     splits_metric: list[ActivitySplit]
     streams: list[ActivityStreamPoint]
 
@@ -302,6 +307,8 @@ class ActivitiesListResponse(_Model):
 class StravaActivityDetail(StravaActivitySummary):
     description: str | None
     gear_name: str | None
+    device_name: str | None
+    polyline: str | None
     splits_metric: list[ActivitySplit]
     streams: list[ActivityStreamPoint]
     computed_load: int

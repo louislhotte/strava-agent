@@ -62,6 +62,11 @@ def test_activity_detail_contract(client: TestClient) -> None:
     assert sum(z["percentage"] for z in detail["zone_breakdown_sec"]) == pytest.approx(100, abs=0.5)
     assert detail["activity_insights"][-1]["id"] == "act-load-summary"
     assert detail["gear_name"]
+    assert detail["device_name"]
+    assert detail["polyline"] and len(detail["polyline"]) > len(detail["map"]["summary_polyline"])
+    lat, lng = detail["streams"][0]["latlng"]
+    assert 48.0 < lat < 49.5 and 1.5 < lng < 3.0  # Île-de-France
+    assert detail["streams"][0]["cadence"] is not None
 
 
 def test_unknown_activity_is_404_and_bad_query_is_422(client: TestClient) -> None:

@@ -186,6 +186,8 @@ async def activity_detail(
         **activity.model_dump(),
         description=bundle.description,
         gear_name=bundle.gear_name,
+        device_name=bundle.device_name,
+        polyline=bundle.polyline,
         splits_metric=bundle.splits_metric,
         streams=bundle.streams,
         computed_load=compute_activity_load(activity, profile),

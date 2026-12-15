@@ -81,6 +81,10 @@ export interface ActivityStreamPoint {
   velocity_mps: number;
   pace_sec_per_km: number | null;
   grade_percent: number;
+  cadence: number | null;
+  watts: number | null;
+  /** [lat, lng] from the latlng stream; null for activities without GPS. */
+  latlng: [number, number] | null;
 }
 
 export interface ZoneTimeBreakdown {
@@ -117,6 +121,9 @@ export interface FeedbackSignal {
 export interface StravaActivityDetail extends StravaActivitySummary {
   description: string | null;
   gear_name: string | null;
+  device_name: string | null;
+  /** Full-resolution encoded polyline from DetailedActivity.map.polyline. */
+  polyline: string | null;
   splits_metric: ActivitySplit[];
   streams: ActivityStreamPoint[];
   computed_load: number;
