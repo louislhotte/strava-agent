@@ -194,11 +194,12 @@ def test_efficiency_factor_and_trend(profile: AthleteProfile) -> None:
     assert trend.points[0].rolling_ef == trend.points[0].efficiency_factor
 
 
-def test_efficiency_trend_ignores_short_or_non_run_sessions() -> None:
+def test_efficiency_trend_ignores_short_trail_or_non_run_sessions() -> None:
     activities = [
         make_activity(1, moving_time=1000),
         make_activity(2, sport="Ride"),
         make_activity(3, avg_hr=None),
+        make_activity(4, sport="TrailRun"),
     ]
     trend = build_efficiency_trend(activities)
     assert trend.points == [] and trend.delta_pct is None
