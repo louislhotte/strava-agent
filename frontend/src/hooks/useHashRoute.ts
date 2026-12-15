@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export const TABS = ['overview', 'activities', 'analytics', 'brief'] as const;
+export const TABS = ['overview', 'activities', 'analytics', 'brief', 'connection'] as const;
 export type Tab = (typeof TABS)[number];
 
 export interface Route {

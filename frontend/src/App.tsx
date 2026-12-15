@@ -4,8 +4,10 @@ import {
   FileText,
   Flame,
   LineChart,
+  PlugZap,
   RefreshCw,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { fetchAuthStatus, triggerSync } from './api/client';
 import { ErrorBanner } from './components/ui';
@@ -15,6 +17,7 @@ import { ActivitiesView } from './views/ActivitiesView';
 import { ActivityDetailView } from './views/ActivityDetailView';
 import { AnalyticsView } from './views/AnalyticsView';
 import { CoachBriefView } from './views/CoachBriefView';
+import { ConnectionView } from './views/ConnectionView';
 import { OverviewView } from './views/OverviewView';
 
 interface TabConfig {
@@ -54,9 +57,33 @@ const TAB_CONFIG: Record<Tab, TabConfig> = {
     windows: [7, 14, 30, 60, 90],
     defaultWindow: 30,
   },
+  connection: {
+    label: 'Strava Connection',
+    title: 'Strava Connection & API Quota',
+    icon: PlugZap,
+    windows: [],
+    defaultWindow: 0,
+  },
 };
 
-const TAB_ORDER: Tab[] = ['overview', 'activities', 'analytics', 'brief'];
+const TAB_ORDER: Tab[] = ['overview', 'activities', 'analytics', 'brief', 'connection'];
+
+interface OAuthNotice {
+  kind: 'success' | 'error';
+  message: string;
+}
+
+/** Read and strip the ?connected=1 / ?oauth_error=... params set by the OAuth callback. */
+function consumeOAuthRedirect(): OAuthNotice | null {
+  const params = new URLSearchParams(window.location.search);
+  const connected = params.get('connected');
+  const oauthError = params.get('oauth_error');
+  if (!connected && !oauthError) return null;
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+  return oauthError
+    ? { kind: 'error', message: `Strava authorization was not completed: ${oauthError}` }
+    : { kind: 'success', message: 'Strava connected — dashboards now use your live activities.' };
+}
 
 export function App() {
   const { route, navigate } = useHashRoute();
@@ -65,7 +92,9 @@ export function App() {
     activities: TAB_CONFIG.activities.defaultWindow,
     analytics: TAB_CONFIG.analytics.defaultWindow,
     brief: TAB_CONFIG.brief.defaultWindow,
+    connection: TAB_CONFIG.connection.defaultWindow,
   }));
+  const [oauthNotice, setOauthNotice] = useState<OAuthNotice | null>(consumeOAuthRedirect);
   const [refreshKey, setRefreshKey] = useState(0);
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -171,32 +200,36 @@ export function App() {
           <div>
             <h1 className="text-lg font-semibold tracking-tight text-slate-900">{config.title}</h1>
             <p className="text-xs text-slate-500">
-              Last {windowDays} days · Deterministic sports-science metrics · Zero AI calls
+              {config.windows.length > 0
+                ? `Last ${windowDays} days · Deterministic sports-science metrics · Zero AI calls`
+                : 'OAuth2 session, data source, and Strava API v3 quota'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div
-              role="group"
-              aria-label="Time window"
-              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
-            >
-              {config.windows.map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  aria-pressed={windowDays === days}
-                  onClick={() => setWindowByTab((prev) => ({ ...prev, [tab]: days }))}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    windowDays === days
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  {days}D
-                </button>
-              ))}
-            </div>
+            {config.windows.length > 0 && (
+              <div
+                role="group"
+                aria-label="Time window"
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+              >
+                {config.windows.map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    aria-pressed={windowDays === days}
+                    onClick={() => setWindowByTab((prev) => ({ ...prev, [tab]: days }))}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                      windowDays === days
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {days}D
+                  </button>
+                ))}
+              </div>
+            )}
 
             <button
               type="button"
@@ -208,8 +241,11 @@ export function App() {
               <span>{isSyncing ? 'Syncing...' : 'Refresh'}</span>
             </button>
 
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+            <button
+              type="button"
+              onClick={() => navigate({ tab: 'connection', activityId: null })}
+              title="Manage Strava connection"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                 authStatus?.mode === 'live'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : 'bg-amber-50 text-amber-800 border-amber-200'
@@ -221,11 +257,31 @@ export function App() {
                 }`}
               />
               {authStatus?.mode === 'live' ? 'Strava Live API' : 'Demo Mode'}
-            </span>
+            </button>
           </div>
         </header>
 
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full space-y-6">
+          {oauthNotice && (
+            <div
+              role="status"
+              className={`flex items-start justify-between gap-3 p-4 rounded-xl border text-sm ${
+                oauthNotice.kind === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}
+            >
+              <span>{oauthNotice.message}</span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => setOauthNotice(null)}
+                className="cursor-pointer opacity-70 hover:opacity-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
           {syncError && <ErrorBanner message={syncError} />}
 
           {tab === 'overview' && (
@@ -267,6 +323,16 @@ export function App() {
 
           {tab === 'brief' && (
             <CoachBriefView windowDays={windowDays} refreshKey={refreshKey} onLoaded={refreshStatus} />
+          )}
+
+          {tab === 'connection' && (
+            <ConnectionView
+              status={authStatus}
+              onStatusChange={(next) => {
+                setAuthStatus(next);
+                setRefreshKey((k) => k + 1);
+              }}
+            />
           )}
         </div>
       </main>
