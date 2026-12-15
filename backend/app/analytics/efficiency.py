@@ -20,6 +20,9 @@ EF_MIN_DURATION_SEC = 1500
 EF_MIN_AVG_HR = 115
 EF_ROLLING_WINDOW = 5
 EF_MIN_POINTS_FOR_DELTA = 6
+# Road/treadmill runs only: trail gradients and terrain depress speed per heartbeat,
+# so mixing them in would read as fitness swings.
+EF_TREND_SPORTS = frozenset({"Run", "VirtualRun"})
 
 
 def activity_efficiency_factor(activity: StravaActivitySummary) -> float | None:
@@ -57,7 +60,7 @@ class EfficiencyTrend:
 
 
 def build_efficiency_trend(activities: list[StravaActivitySummary]) -> EfficiencyTrend:
-    """EF over steady runs (≥ 25 min, avg HR ≥ 115) with a 5-session rolling mean.
+    """EF over steady road runs (≥ 25 min, avg HR ≥ 115) with a 5-session rolling mean.
 
     ``delta_pct`` compares the mean EF of the second half of sessions to the first half.
     """
@@ -65,7 +68,7 @@ def build_efficiency_trend(activities: list[StravaActivitySummary]) -> Efficienc
         (
             a
             for a in activities
-            if is_run(a)
+            if a.sport_type in EF_TREND_SPORTS
             and a.moving_time >= EF_MIN_DURATION_SEC
             and a.average_heartrate is not None
             and a.average_heartrate >= EF_MIN_AVG_HR

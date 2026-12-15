@@ -196,8 +196,8 @@ def generate_training_feedback(data: FeedbackInput) -> list[FeedbackSignal]:
                 "pace in 2–3 weeks to keep training zones current.",
                 metric_label="EF Progression",
                 metric_value=f"+{delta}%",
-                formula_explanation="EF = (Speed in m/min) / Avg HR across steady runs >= 25 min. "
-                "Compares first-half mean EF vs second-half mean EF.",
+                formula_explanation="EF = (Speed in m/min) / Avg HR across steady road runs "
+                ">= 25 min. Compares first-half mean EF vs second-half mean EF.",
             )
         )
     elif delta is not None and delta <= -2.5:
