@@ -17,6 +17,7 @@ backend/node_modules
 node_modules/
 dist/
 package-lock.json
+*.tsbuildinfo
 
 # Editors & IDEs
 .vscode/
