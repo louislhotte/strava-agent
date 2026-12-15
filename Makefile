@@ -1,8 +1,20 @@
-.PHONY: install backend frontend dev build typecheck
+.PHONY: install backend frontend dev build typecheck api test lint
 
 install:
 	cd backend && npm install
+	cd backend && uv sync
 	cd frontend && npm install
+
+# FastAPI backend (being ported from Express; served on API_PORT to run side by side)
+API_PORT ?= 8001
+api:
+	cd backend && uv run uvicorn app.main:app --reload --port $(API_PORT)
+
+test:
+	cd backend && uv run pytest
+
+lint:
+	cd backend && uv run ruff check . && uv run ruff format --check .
 
 backend:
 	cd backend && npm run dev
