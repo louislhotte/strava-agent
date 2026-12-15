@@ -8,96 +8,124 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import { fetchAuthStatus, fetchDashboard, triggerSync } from './api/client';
-import { AthleteTotalsStrip } from './components/AthleteTotalsStrip';
-import { FeedbackPanel } from './components/FeedbackPanel';
-import { KpiStrip } from './components/KpiStrip';
-import { PmcChart } from './components/PmcChart';
-import { VolumeAndZonesCharts } from './components/VolumeAndZonesCharts';
-import type { AuthStatusResponse, DashboardResponse } from './types/api';
-import {
-  formatDateShort,
-  formatDuration,
-  formatPaceFromSpeed,
-  getSportBadgeClasses,
-} from './utils/format';
+import { fetchAuthStatus, triggerSync } from './api/client';
+import { ErrorBanner } from './components/ui';
+import { type Tab, useHashRoute } from './hooks/useHashRoute';
+import type { AuthStatusResponse } from './types/api';
+import { OverviewView } from './views/OverviewView';
 
-type NavTab = 'overview' | 'activities' | 'analytics' | 'brief';
-const WINDOW_OPTIONS = [30, 60, 90, 180] as const;
+interface TabConfig {
+  label: string;
+  title: string;
+  icon: typeof Activity;
+  windows: readonly number[];
+  defaultWindow: number;
+}
+
+const TAB_CONFIG: Record<Tab, TabConfig> = {
+  overview: {
+    label: 'Overview',
+    title: 'Training Overview & Load Telemetry',
+    icon: Activity,
+    windows: [30, 60, 90, 180],
+    defaultWindow: 90,
+  },
+  activities: {
+    label: 'Activities',
+    title: 'Activities Explorer',
+    icon: LineChart,
+    windows: [30, 90, 180, 365],
+    defaultWindow: 90,
+  },
+  analytics: {
+    label: 'Analytics & Trends',
+    title: 'Training Analytics & Trends',
+    icon: ShieldCheck,
+    windows: [90, 180, 365],
+    defaultWindow: 180,
+  },
+  brief: {
+    label: 'Coach Brief Export',
+    title: 'Coach Brief Export',
+    icon: FileText,
+    windows: [7, 14, 30, 60, 90],
+    defaultWindow: 30,
+  },
+};
+
+const TAB_ORDER: Tab[] = ['overview', 'activities', 'analytics', 'brief'];
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('overview');
-  const [windowDays, setWindowDays] = useState<number>(90);
+  const { route, navigate } = useHashRoute();
+  const [windowByTab, setWindowByTab] = useState<Record<Tab, number>>(() => ({
+    overview: TAB_CONFIG.overview.defaultWindow,
+    activities: TAB_CONFIG.activities.defaultWindow,
+    analytics: TAB_CONFIG.analytics.defaultWindow,
+    brief: TAB_CONFIG.brief.defaultWindow,
+  }));
+  const [refreshKey, setRefreshKey] = useState(0);
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
-  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isSyncing, setIsSyncing] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
-  const loadOverview = useCallback(async (days: number) => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    try {
-      const [status, dash] = await Promise.all([fetchAuthStatus(), fetchDashboard(days)]);
-      setAuthStatus(status);
-      setDashboard(dash);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.error('Failed to load dashboard data:', msg);
-      setErrorMessage(msg);
-    } finally {
-      setIsLoading(false);
-    }
+  const tab = route.tab;
+  const config = TAB_CONFIG[tab];
+  const windowDays = windowByTab[tab];
+
+  const refreshStatus = useCallback(() => {
+    fetchAuthStatus()
+      .then(setAuthStatus)
+      .catch((err: unknown) => {
+        console.error('Failed to load auth status:', err);
+      });
   }, []);
 
   useEffect(() => {
-    void loadOverview(windowDays);
-  }, [windowDays, loadOverview]);
+    refreshStatus();
+  }, [refreshStatus]);
 
   async function handleSync(): Promise<void> {
     setIsSyncing(true);
-    setErrorMessage(null);
+    setSyncError(null);
     try {
       await triggerSync();
-      await loadOverview(windowDays);
+      setRefreshKey((k) => k + 1);
+      refreshStatus();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('Manual sync failed:', msg);
-      setErrorMessage(msg);
+      setSyncError(msg);
     } finally {
       setIsSyncing(false);
     }
   }
 
+  const athlete = authStatus?.athlete_summary ?? null;
+  const quota = authStatus?.rate_limit;
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">
-      <aside className="w-64 bg-slate-950 text-slate-100 flex flex-col border-r border-slate-800 shrink-0">
-        <div className="px-6 py-5 border-b border-slate-800/80 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[#fc4c02] flex items-center justify-center shadow-sm">
-            <Flame className="w-5 h-5 text-white" />
+      <aside className="w-64 bg-slate-950 text-slate-200 hidden md:flex flex-col border-r border-slate-800 sticky top-0 h-screen">
+        <div className="h-16 flex items-center gap-3 px-6 border-b border-slate-800/80">
+          <div className="w-8 h-8 rounded-lg bg-[#fc4c02] flex items-center justify-center text-white">
+            <Flame className="w-5 h-5" />
           </div>
           <div>
-            <div className="font-semibold text-sm tracking-tight text-white">Strava Pulse</div>
+            <div className="font-semibold text-sm text-white tracking-tight">Strava Pulse</div>
             <div className="text-[11px] text-slate-400">Deterministic Telemetry</div>
           </div>
         </div>
 
         <nav className="p-3 space-y-1 flex-1">
-          {(
-            [
-              { id: 'overview', label: 'Overview', icon: Activity },
-              { id: 'activities', label: 'Activities', icon: LineChart },
-              { id: 'analytics', label: 'Analytics & Trends', icon: ShieldCheck },
-              { id: 'brief', label: 'Coach Brief Export', icon: FileText },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
+          {TAB_ORDER.map((id) => {
+            const Icon = TAB_CONFIG[id].icon;
+            const isActive = tab === id;
             return (
               <button
-                key={item.id}
+                key={id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => navigate({ tab: id, activityId: null })}
+                aria-current={isActive ? 'page' : undefined}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[#fc4c02]/15 text-[#ff7338] border border-[#fc4c02]/30'
@@ -105,20 +133,20 @@ export function App() {
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
+                <span>{TAB_CONFIG[id].label}</span>
               </button>
             );
           })}
         </nav>
 
         <div className="p-4 border-t border-slate-800/80 text-xs text-slate-400 space-y-2.5">
-          {dashboard && (
+          {athlete && (
             <div className="pb-2.5 border-b border-slate-800/80">
               <div className="text-slate-200 font-medium">
-                {dashboard.athlete.firstname} {dashboard.athlete.lastname}
+                {athlete.firstname} {athlete.lastname}
               </div>
               <div className="text-[11px] text-slate-500">
-                {dashboard.athlete.city}, {dashboard.athlete.country}
+                {athlete.city}, {athlete.country}
               </div>
             </div>
           )}
@@ -129,37 +157,33 @@ export function App() {
           <div className="flex items-center justify-between">
             <span>Rate Quota (15m)</span>
             <span className="text-slate-300 font-mono tabular-nums">
-              {authStatus
-                ? `${authStatus.rate_limit.short_term_usage}/${authStatus.rate_limit.short_term_limit}`
-                : '0/200'}
+              {quota ? `${quota.short_term_usage}/${quota.short_term_limit}` : '—'}
             </span>
           </div>
         </div>
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="min-h-16 py-3 bg-white border-b border-slate-200 px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
+        <header className="min-h-16 py-3 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
           <div>
-            <h1 className="text-lg font-semibold tracking-tight text-slate-900">
-              {activeTab === 'overview' && 'Training Overview & Load Telemetry'}
-              {activeTab === 'activities' && 'Activities Explorer'}
-              {activeTab === 'analytics' && 'Training Analytics & Trends'}
-              {activeTab === 'brief' && 'Coach Brief Export'}
-            </h1>
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">{config.title}</h1>
             <p className="text-xs text-slate-500">
-              {dashboard
-                ? `Last ${windowDays} days · Deterministic sports-science metrics · Zero AI calls`
-                : 'Loading Strava telemetry...'}
+              Last {windowDays} days · Deterministic sports-science metrics · Zero AI calls
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-              {WINDOW_OPTIONS.map((days) => (
+            <div
+              role="group"
+              aria-label="Time window"
+              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+            >
+              {config.windows.map((days) => (
                 <button
                   key={days}
                   type="button"
-                  onClick={() => setWindowDays(days)}
+                  aria-pressed={windowDays === days}
+                  onClick={() => setWindowByTab((prev) => ({ ...prev, [tab]: days }))}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     windowDays === days
                       ? 'bg-white text-slate-900 shadow-xs'
@@ -181,7 +205,13 @@ export function App() {
               <span>{isSyncing ? 'Syncing...' : 'Refresh'}</span>
             </button>
 
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                authStatus?.mode === 'live'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
               <span
                 className={`w-2 h-2 rounded-full ${
                   authStatus?.mode === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
@@ -192,108 +222,20 @@ export function App() {
           </div>
         </header>
 
-        <div className="p-6 lg:p-8 max-w-7xl w-full space-y-6">
-          {errorMessage && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
-              <strong>API Error:</strong> {errorMessage}
-            </div>
+        <div className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full space-y-6">
+          {syncError && <ErrorBanner message={syncError} />}
+
+          {tab === 'overview' && (
+            <OverviewView
+              windowDays={windowDays}
+              refreshKey={refreshKey}
+              onLoaded={refreshStatus}
+              onOpenActivity={(id) => navigate({ tab: 'activities', activityId: id })}
+              onBrowseActivities={() => navigate({ tab: 'activities', activityId: null })}
+            />
           )}
 
-          {isLoading && !dashboard && (
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-28 rounded-xl bg-white border border-slate-200 animate-pulse"
-                />
-              ))}
-            </div>
-          )}
-
-          {dashboard && activeTab === 'overview' && (
-            <>
-              <KpiStrip kpis={dashboard.kpis} />
-              <PmcChart data={dashboard.pmc_series} />
-              <VolumeAndZonesCharts
-                weeklyVolume={dashboard.weekly_volume}
-                zones={dashboard.zone_distribution}
-                kpis={dashboard.kpis}
-              />
-              <FeedbackPanel feedback={dashboard.feedback} kpis={dashboard.kpis} />
-              <AthleteTotalsStrip stats={dashboard.stats} />
-
-              {/* Recent Sessions Table */}
-              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h2 className="text-sm font-semibold text-slate-900">Recent Sessions</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Latest recorded workouts contributing to current fitness & fatigue
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('activities')}
-                    className="text-xs font-medium text-[#fc4c02] hover:text-[#e04300] cursor-pointer"
-                  >
-                    Explore all sessions →
-                  </button>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px]">
-                        <th className="py-2.5 pr-4 font-semibold">Date</th>
-                        <th className="py-2.5 pr-4 font-semibold">Activity</th>
-                        <th className="py-2.5 pr-4 font-semibold">Sport</th>
-                        <th className="py-2.5 pr-4 font-semibold text-right">Distance</th>
-                        <th className="py-2.5 pr-4 font-semibold text-right">Time</th>
-                        <th className="py-2.5 pr-4 font-semibold text-right">Pace / Speed</th>
-                        <th className="py-2.5 pr-4 font-semibold text-right">Avg HR</th>
-                        <th className="py-2.5 font-semibold text-right">Load</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {dashboard.recent_activities.slice(0, 8).map((act) => (
-                        <tr key={act.id} className="hover:bg-slate-50/80">
-                          <td className="py-3 pr-4 text-slate-500 tabular-nums whitespace-nowrap">
-                            {formatDateShort(act.start_date_local)}
-                          </td>
-                          <td className="py-3 pr-4 font-medium text-slate-900">{act.name}</td>
-                          <td className="py-3 pr-4">
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium border ${getSportBadgeClasses(
-                                act.sport_type,
-                              )}`}
-                            >
-                              {act.sport_type}
-                            </span>
-                          </td>
-                          <td className="py-3 pr-4 text-right tabular-nums font-medium text-slate-800">
-                            {(act.distance / 1000).toFixed(1)} km
-                          </td>
-                          <td className="py-3 pr-4 text-right tabular-nums text-slate-600">
-                            {formatDuration(act.moving_time)}
-                          </td>
-                          <td className="py-3 pr-4 text-right tabular-nums font-mono text-slate-700">
-                            {formatPaceFromSpeed(act.average_speed, act.sport_type)}
-                          </td>
-                          <td className="py-3 pr-4 text-right tabular-nums text-slate-600">
-                            {act.average_heartrate ? `${Math.round(act.average_heartrate)} bpm` : '—'}
-                          </td>
-                          <td className="py-3 text-right tabular-nums font-mono font-semibold text-slate-900">
-                            {act.computed_load}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </>
-          )}
-
-          {dashboard && activeTab !== 'overview' && (
+          {tab !== 'overview' && (
             <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
               <SlidersHorizontal className="w-6 h-6 mx-auto text-slate-400 mb-2" />
               This view is being built in the next surgical PR.
