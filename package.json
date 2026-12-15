@@ -1,16 +1,17 @@
 {
   "name": "strava-agent",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Monorepo for Strava training telemetry dashboard and deterministic coaching engine",
   "workspaces": [
     "backend",
     "frontend"
   ],
   "scripts": {
-    "dev:backend": "npm --workspace backend run dev",
+    "dev:backend": "cd backend && uv run uvicorn app.main:app --reload --port 8000",
     "dev:frontend": "npm --workspace frontend run dev",
-    "build": "npm --workspace backend run build && npm --workspace frontend run build",
-    "typecheck": "npm --workspace backend run typecheck && npm --workspace frontend run typecheck"
+    "test:backend": "cd backend && uv run pytest",
+    "build": "npm --workspace frontend run build",
+    "typecheck": "npm --workspace frontend run typecheck"
   }
 }
