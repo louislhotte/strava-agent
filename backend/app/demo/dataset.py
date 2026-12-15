@@ -729,7 +729,17 @@ def build_detail_and_streams(
     terrain = _AltitudeProfile(
         rng, route.base_altitude_m if route else 0.0, float(summary["total_elevation_gain"]), laps
     )
-    grade_sensitivity = 0.06 if is_ride else 0.035
+    # Speed response to gradient: riders lose/gain far more speed on climbs/descents.
+    grade_sensitivity, grade_floor, grade_cap = (
+        (0.04, 0.55, 1.45) if is_ride else (0.02, 0.85, 1.12)
+    )
+
+    def grade_at(distance_m: float) -> float:
+        """Gradient over a ±25 m window, like a GPS unit's smoothed grade."""
+        lo, hi = max(0.0, distance_m - 25), min(total_dist, distance_m + 25)
+        if hi - lo < 1:
+            return 0.0
+        return 100 * (terrain.at(hi / total_dist) - terrain.at(lo / total_dist)) / (hi - lo)
 
     def integrate(speeds: list[float]) -> list[float]:
         dist = [0.0]
@@ -738,17 +748,12 @@ def build_detail_and_streams(
         scale = total_dist / dist[-1] if dist[-1] > 0 else 1.0
         return [d * scale for d in dist]
 
-    rel_speed = [max(0.3, p[0] * (1 + 0.03 * noise[i])) for i, p in enumerate(profile)]
+    rel_speed = [max(0.3, p[0] * (1 + 0.02 * noise[i])) for i, p in enumerate(profile)]
     distances = integrate(rel_speed)
-    grades = [0.0] * n
     if route and summary["total_elevation_gain"] > 0:
-        for i in range(1, n):
-            run = distances[i] - distances[i - 1]
-            rise = terrain.at(distances[i] / total_dist) - terrain.at(distances[i - 1] / total_dist)
-            grades[i] = 100 * rise / run if run > 0.5 else grades[i - 1]
         rel_speed = [
-            max(0.25, s * min(1.6, max(0.45, 1 - grade_sensitivity * grades[i])))
-            for i, s in enumerate(rel_speed)
+            max(0.25, s * min(grade_cap, max(grade_floor, 1 - grade_sensitivity * grade_at(d))))
+            for s, d in zip(rel_speed, distances, strict=True)
         ]
         distances = integrate(rel_speed)
 
