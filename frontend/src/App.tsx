@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   FileText,
@@ -10,15 +10,26 @@ import {
   X,
 } from 'lucide-react';
 import { fetchAuthStatus, triggerSync } from './api/client';
-import { ErrorBanner } from './components/ui';
+import { ErrorBanner, SkeletonBlocks } from './components/ui';
 import { type Tab, useHashRoute } from './hooks/useHashRoute';
 import type { AuthStatusResponse } from './types/api';
 import { ActivitiesView } from './views/ActivitiesView';
-import { ActivityDetailView } from './views/ActivityDetailView';
-import { AnalyticsView } from './views/AnalyticsView';
-import { CoachBriefView } from './views/CoachBriefView';
-import { ConnectionView } from './views/ConnectionView';
 import { OverviewView } from './views/OverviewView';
+
+// Secondary views load on demand: Leaflet and the analytics charts stay out of the
+// initial bundle until the user opens them.
+const ActivityDetailView = lazy(() =>
+  import('./views/ActivityDetailView').then((m) => ({ default: m.ActivityDetailView })),
+);
+const AnalyticsView = lazy(() =>
+  import('./views/AnalyticsView').then((m) => ({ default: m.AnalyticsView })),
+);
+const CoachBriefView = lazy(() =>
+  import('./views/CoachBriefView').then((m) => ({ default: m.CoachBriefView })),
+);
+const ConnectionView = lazy(() =>
+  import('./views/ConnectionView').then((m) => ({ default: m.ConnectionView })),
+);
 
 interface TabConfig {
   label: string;
@@ -284,56 +295,58 @@ export function App() {
           )}
           {syncError && <ErrorBanner message={syncError} />}
 
-          {tab === 'overview' && (
-            <OverviewView
-              windowDays={windowDays}
-              refreshKey={refreshKey}
-              onLoaded={refreshStatus}
-              onOpenActivity={(id) => navigate({ tab: 'activities', activityId: id })}
-              onBrowseActivities={() => navigate({ tab: 'activities', activityId: null })}
-            />
-          )}
+          <Suspense fallback={<SkeletonBlocks count={3} />}>
+            {tab === 'overview' && (
+              <OverviewView
+                windowDays={windowDays}
+                refreshKey={refreshKey}
+                onLoaded={refreshStatus}
+                onOpenActivity={(id) => navigate({ tab: 'activities', activityId: id })}
+                onBrowseActivities={() => navigate({ tab: 'activities', activityId: null })}
+              />
+            )}
 
-          {tab === 'activities' && route.activityId === null && (
-            <ActivitiesView
-              windowDays={windowDays}
-              refreshKey={refreshKey}
-              onLoaded={refreshStatus}
-              onOpenActivity={(id) => navigate({ tab: 'activities', activityId: id })}
-            />
-          )}
+            {tab === 'activities' && route.activityId === null && (
+              <ActivitiesView
+                windowDays={windowDays}
+                refreshKey={refreshKey}
+                onLoaded={refreshStatus}
+                onOpenActivity={(id) => navigate({ tab: 'activities', activityId: id })}
+              />
+            )}
 
-          {tab === 'activities' && route.activityId !== null && (
-            <ActivityDetailView
-              activityId={route.activityId}
-              refreshKey={refreshKey}
-              onLoaded={refreshStatus}
-              onBack={() => navigate({ tab: 'activities', activityId: null })}
-            />
-          )}
+            {tab === 'activities' && route.activityId !== null && (
+              <ActivityDetailView
+                activityId={route.activityId}
+                refreshKey={refreshKey}
+                onLoaded={refreshStatus}
+                onBack={() => navigate({ tab: 'activities', activityId: null })}
+              />
+            )}
 
-          {tab === 'analytics' && (
-            <AnalyticsView
-              windowDays={windowDays}
-              refreshKey={refreshKey}
-              onLoaded={refreshStatus}
-              onOpenActivity={(id) => navigate({ tab: 'activities', activityId: id })}
-            />
-          )}
+            {tab === 'analytics' && (
+              <AnalyticsView
+                windowDays={windowDays}
+                refreshKey={refreshKey}
+                onLoaded={refreshStatus}
+                onOpenActivity={(id) => navigate({ tab: 'activities', activityId: id })}
+              />
+            )}
 
-          {tab === 'brief' && (
-            <CoachBriefView windowDays={windowDays} refreshKey={refreshKey} onLoaded={refreshStatus} />
-          )}
+            {tab === 'brief' && (
+              <CoachBriefView windowDays={windowDays} refreshKey={refreshKey} onLoaded={refreshStatus} />
+            )}
 
-          {tab === 'connection' && (
-            <ConnectionView
-              status={authStatus}
-              onStatusChange={(next) => {
-                setAuthStatus(next);
-                setRefreshKey((k) => k + 1);
-              }}
-            />
-          )}
+            {tab === 'connection' && (
+              <ConnectionView
+                status={authStatus}
+                onStatusChange={(next) => {
+                  setAuthStatus(next);
+                  setRefreshKey((k) => k + 1);
+                }}
+              />
+            )}
+          </Suspense>
         </div>
       </main>
     </div>
