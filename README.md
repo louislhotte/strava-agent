@@ -1,6 +1,6 @@
 # Strava Pulse
 
-[![CI](https://github.com/louislhotte/strava-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/louislhotte/strava-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/louislhotte/strava-agent/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/louislhotte/strava-agent/actions/workflows/ci.yml?query=branch%3Amain)
 
 A local Strava training dashboard: athlete stats and activities from the **Strava API v3**,
 deterministic sports-science analytics (CTL/ATL/TSB, ACWR, HR zones, aerobic efficiency),
