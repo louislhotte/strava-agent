@@ -79,8 +79,9 @@ def test_unknown_activity_is_404_and_bad_query_is_422(client: TestClient) -> Non
 
 
 def test_analytics_contract(client: TestClient) -> None:
-    body = client.get("/api/analytics", params={"days": 180}).json()
-    assert len(body["heatmap"]) == 180
+    body = client.get("/api/analytics", params={"days": 365}).json()
+    assert len(body["heatmap"]) == 365  # calendar spans the whole selected window
+    assert body["heatmap"][-1]["date"] > body["heatmap"][0]["date"]
     assert body["efficiency_trend"]
     assert body["best_efforts"]
     assert body["longest_streak_days"] >= 1

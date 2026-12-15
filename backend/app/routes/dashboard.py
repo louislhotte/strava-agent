@@ -207,7 +207,7 @@ async def analytics(
     profile = sources.profile
     activities = await sources.client.list_activities(days)
     trend = build_efficiency_trend(activities)
-    consistency = build_consistency(activities, min(MIN_HISTORY_DAYS, days), profile)
+    consistency = build_consistency(activities, days, profile)
     return AnalyticsResponse(
         mode=sources.mode,
         generated_at=datetime.now(UTC).isoformat(),
