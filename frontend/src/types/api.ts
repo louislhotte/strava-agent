@@ -282,10 +282,51 @@ export interface AnalyticsResponse {
   active_days_last_90d: number;
 }
 
+export interface CoachBriefSession {
+  date: string;
+  name: string;
+  sport_type: string;
+  distance_km: number;
+  moving_time_min: number;
+  elevation_m: number;
+  avg_hr: number | null;
+  avg_pace_sec_km: number | null;
+  load: number;
+}
+
+export interface CoachBriefStructured {
+  athlete: { name: string; location: string; max_hr: number; resting_hr: number };
+  period_days: number;
+  load_state: {
+    ctl_fitness: number;
+    atl_fatigue: number;
+    tsb_form: number;
+    acwr: number;
+    acwr_zone: DashboardSummaryKpis['acwr_zone'];
+    form_status: DashboardSummaryKpis['form_status'];
+  };
+  volume_summary: {
+    total_activities: number;
+    total_distance_km: number;
+    total_time_hours: number;
+    total_elevation_m: number;
+    avg_weekly_distance_km: number;
+    latest_week_ramp_pct: number | null;
+  };
+  intensity_distribution: {
+    easy_z1_z2_pct: number;
+    moderate_z3_pct: number;
+    hard_z4_z5_pct: number;
+  };
+  aerobic_efficiency_delta_pct: number | null;
+  deterministic_flags: FeedbackSignal[];
+  recent_key_sessions: CoachBriefSession[];
+}
+
 export interface CoachBriefResponse {
   mode: DataSourceMode;
   generated_at: string;
   window_days: number;
   markdown: string;
-  structured: Record<string, unknown>;
+  structured: CoachBriefStructured;
 }
