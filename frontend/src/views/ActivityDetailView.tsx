@@ -16,6 +16,7 @@ import {
   getSportBadgeClasses,
   getSportColor,
   isRunSport,
+  splitValueUnit,
 } from '../utils/format';
 
 interface ActivityDetailViewProps {
@@ -72,6 +73,9 @@ export function ActivityDetailView({ activityId, refreshKey, onLoaded, onBack }:
 
   const isRun = isRunSport(activity.sport_type);
   const highlight = hoverIndex !== null ? (activity.streams[hoverIndex]?.latlng ?? null) : null;
+  const [speedValue, speedUnit] = splitValueUnit(
+    formatPaceFromSpeed(activity.average_speed, activity.sport_type),
+  );
   const avgCadence = activity.average_cadence ? Math.round(activity.average_cadence * (isRun ? 2 : 1)) : null;
 
   return (
@@ -115,10 +119,7 @@ export function ActivityDetailView({ activityId, refreshKey, onLoaded, onBack }:
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
           <StatTile label="Distance" value={(activity.distance / 1000).toFixed(2)} unit="km" />
           <StatTile label="Moving" value={formatDuration(activity.moving_time)} />
-          <StatTile
-            label={isRun ? 'Avg Pace' : 'Avg Speed'}
-            value={formatPaceFromSpeed(activity.average_speed, activity.sport_type)}
-          />
+          <StatTile label={isRun ? 'Avg Pace' : 'Avg Speed'} value={speedValue} unit={speedUnit} />
           <StatTile label="Elevation" value={Math.round(activity.total_elevation_gain)} unit="m" />
           <StatTile
             label="Heart Rate"

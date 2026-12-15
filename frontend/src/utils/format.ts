@@ -22,6 +22,12 @@ export function formatPaceFromSpeed(speedMps: number, sportType: string): string
   return formatPaceSecPerKm(secPerKm);
 }
 
+/** Split "31.0 km/h" / "4:19 /km" into value and unit so tiles can style them apart. */
+export function splitValueUnit(formatted: string): [string, string | undefined] {
+  const cut = formatted.lastIndexOf(' ');
+  return cut > 0 ? [formatted.slice(0, cut), formatted.slice(cut + 1)] : [formatted, undefined];
+}
+
 export function formatPaceSecPerKm(secPerKm: number | null): string {
   if (secPerKm === null || !Number.isFinite(secPerKm) || secPerKm <= 0) {
     return '—';
