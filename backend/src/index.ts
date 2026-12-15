@@ -1,8 +1,11 @@
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { ZodError } from 'zod';
 import { config } from './config.js';
 import { logger } from './logger.js';
-import type { AuthStatusResponse } from './types.js';
+import { authRouter } from './routes/auth.js';
+import { StravaAuthError } from './strava/auth.js';
+import { StravaApiError } from './strava/client.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -24,35 +27,31 @@ export function createApp(): express.Express {
     });
   });
 
-  app.get('/api/auth/status', (_req: Request, res: Response) => {
-    const stravaConfigured = Boolean(config.stravaClientId && config.stravaClientSecret);
-    const refreshTokenSet = Boolean(config.stravaRefreshToken);
-    const payload: AuthStatusResponse = {
-      mode: 'demo',
-      strava_configured: stravaConfigured,
-      live_connected: false,
-      can_switch_to_live: stravaConfigured && refreshTokenSet,
-      env_checklist: {
-        client_id_set: Boolean(config.stravaClientId),
-        client_secret_set: Boolean(config.stravaClientSecret),
-        refresh_token_set: refreshTokenSet,
-        redirect_uri: config.stravaRedirectUri,
-        scopes: config.stravaScopes,
-      },
-      rate_limit: {
-        short_term_usage: 0,
-        short_term_limit: 200,
-        daily_usage: 0,
-        daily_limit: 2000,
-        updated_at: null,
-      },
-      athlete_summary: null,
-      last_synced_at: null,
-    };
-    res.json(payload);
-  });
+  app.use('/api/auth', authRouter);
 
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof ZodError) {
+      logger.error('Request validation error', { issues: err.issues });
+      res.status(400).json({
+        error: 'ValidationError',
+        message: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+      });
+      return;
+    }
+
+    if (err instanceof StravaAuthError || err instanceof StravaApiError) {
+      logger.error('Strava integration error', {
+        name: err.name,
+        statusCode: err.statusCode,
+        message: err.message,
+      });
+      res.status(err.statusCode).json({
+        error: err.name,
+        message: err.message,
+      });
+      return;
+    }
+
     logger.error('Unhandled API error', {
       name: err.name,
       message: err.message,
