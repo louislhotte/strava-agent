@@ -192,9 +192,11 @@ def test_activity_detail_combines_detail_and_streams() -> None:
                     "distance": {"data": [0, 30, 60]},
                     "heartrate": {"data": [120, 130, 140]},
                     "velocity_smooth": {"data": [3, 3, 3]},
+                    "latlng": {"data": [[48.85, 2.35], [48.851, 2.351], [48.852, 2.352]]},
                 },
             )
         detail = raw_activity(42, description="Tempo", gear={"name": "Vaporfly"})
+        detail["map"]["polyline"] = "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
         detail["splits_metric"] = [
             {
                 "split": 1,
@@ -213,6 +215,9 @@ def test_activity_detail_combines_detail_and_streams() -> None:
     assert bundle.description == "Tempo"
     assert bundle.splits_metric[0].pace_zone == 2
     assert [p.heartrate for p in bundle.streams] == [120, 130, 140]
+    assert bundle.streams[-1].latlng == (48.852, 2.352)
+    assert bundle.streams[0].watts is None
+    assert bundle.polyline == "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
 
 
 # --------------------------------------------------------------------------- OAuth

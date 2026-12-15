@@ -133,6 +133,9 @@ def normalize_streams(
     hr_arr = data.get("heartrate") or []
     vel_arr = data.get("velocity_smooth") or []
     grade_arr = data.get("grade_smooth") or []
+    cadence_arr = data.get("cadence") or []
+    watts_arr = data.get("watts") or []
+    latlng_arr = data.get("latlng") or []
 
     total = min(len(time_arr), len(dist_arr))
     if total == 0:
@@ -150,6 +153,9 @@ def normalize_streams(
     for i in indices:
         velocity = float(at(vel_arr, i) or 0.0)
         heartrate = at(hr_arr, i)
+        cadence = at(cadence_arr, i)
+        watts = at(watts_arr, i)
+        latlng = at(latlng_arr, i)
         points.append(
             ActivityStreamPoint(
                 distance_km=round(float(dist_arr[i]) / 1000, 3),
@@ -159,6 +165,11 @@ def normalize_streams(
                 velocity_mps=round(velocity, 2),
                 pace_sec_per_km=round(1000 / velocity) if velocity > 0.4 else None,
                 grade_percent=round(float(at(grade_arr, i) or 0.0), 1),
+                cadence=round(cadence) if cadence is not None else None,
+                watts=round(watts) if watts is not None else None,
+                latlng=(round(latlng[0], 6), round(latlng[1], 6))
+                if isinstance(latlng, list | tuple) and len(latlng) == 2
+                else None,
             )
         )
     return points
