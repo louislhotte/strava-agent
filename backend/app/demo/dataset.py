@@ -211,8 +211,8 @@ TEMPLATES: dict[str, WorkoutTemplate] = {
             "Run",
             "bois_boulogne",
             13.4,
-            3.92,
-            171,
+            3.6,  # whole-session average; threshold blocks run ~4:00/km
+            163,
             8,
             "tempo",
             "g16204872",
@@ -225,8 +225,8 @@ TEMPLATES: dict[str, WorkoutTemplate] = {
             "Run",
             "buttes_chaumont",
             11.2,
-            4.08,
-            177,
+            3.45,  # whole-session average incl. warm-up and jog recoveries; reps ~3:50/km
+            160,
             12,
             "intervals",
             "g16204872",
