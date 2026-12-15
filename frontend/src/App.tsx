@@ -13,6 +13,7 @@ import { ErrorBanner } from './components/ui';
 import { type Tab, useHashRoute } from './hooks/useHashRoute';
 import type { AuthStatusResponse } from './types/api';
 import { ActivitiesView } from './views/ActivitiesView';
+import { ActivityDetailView } from './views/ActivityDetailView';
 import { OverviewView } from './views/OverviewView';
 
 interface TabConfig {
@@ -245,7 +246,16 @@ export function App() {
             />
           )}
 
-          {(tab === 'analytics' || tab === 'brief' || route.activityId !== null) && (
+          {tab === 'activities' && route.activityId !== null && (
+            <ActivityDetailView
+              activityId={route.activityId}
+              refreshKey={refreshKey}
+              onLoaded={refreshStatus}
+              onBack={() => navigate({ tab: 'activities', activityId: null })}
+            />
+          )}
+
+          {(tab === 'analytics' || tab === 'brief') && (
             <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
               <SlidersHorizontal className="w-6 h-6 mx-auto text-slate-400 mb-2" />
               This view is being built in the next surgical PR.

@@ -15,3 +15,8 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Desaturated OSM basemap so the sport-coloured route stays the focal point. */
+.map-tiles-muted {
+  filter: grayscale(0.9) contrast(0.92) brightness(1.04);
+}
