@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 from datetime import datetime
 
 import httpx
@@ -230,3 +231,18 @@ def test_production_client_runs_against_demo_transport() -> None:
 def test_missing_activity_is_404(api: DemoStravaApi) -> None:
     assert get(api, "/activities/123").status_code == 404
     assert get(api, "/activities/123/streams").status_code == 404
+
+
+def test_terrain_stays_above_the_valley_floor(api: DemoStravaApi) -> None:
+    from app.demo.dataset import ROUTES, TEMPLATES
+
+    summaries = get(api, "/athlete/activities", per_page=200).json()
+    for sport in ("Ride", "Run", "TrailRun"):
+        activity = next(a for a in summaries if a["sport_type"] == sport)
+        template = TEMPLATES[api.dataset.template_by_id[activity["id"]]]
+        floor = ROUTES[template.route_key].base_altitude_m
+        _detail, streams = api.dataset.detail_and_streams(activity["id"])
+        altitudes = streams["altitude"]["data"]
+        assert min(altitudes) >= floor - 0.5
+        gain = sum(max(0.0, b - a) for a, b in itertools.pairwise(altitudes))
+        assert gain == pytest.approx(activity["total_elevation_gain"], rel=0.2)

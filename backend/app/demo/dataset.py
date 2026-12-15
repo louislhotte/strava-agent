@@ -656,16 +656,32 @@ def _intensity_profile(intensity: Intensity, frac: float) -> tuple[float, float]
 
 
 class _AltitudeProfile:
-    """Smooth periodic terrain: identical altitude at the start/end of each loop lap."""
+    """Smooth periodic terrain: identical altitude at the start/end of each loop lap.
 
-    def __init__(self, rng: random.Random, base_m: float, total_gain_m: float, laps: int) -> None:
-        self._harmonics = [
-            (k, rng.uniform(0.35, 1.0) / k, rng.uniform(0, 2 * math.pi)) for k in (1, 2, 3, 5, 8)
+    Longer loops get more, shorter rollers (extra harmonics), so big climbing totals come
+    from many hills instead of one implausibly tall one. The lowest point of the lap sits
+    on ``base_m`` (the valley floor), so altitudes never go below it.
+    """
+
+    def __init__(
+        self,
+        rng: random.Random,
+        base_m: float,
+        total_gain_m: float,
+        laps: int,
+        lap_length_m: float = 0.0,
+    ) -> None:
+        lap_km = lap_length_m / 1000
+        orders = [1, 2, 3, 5, 8] + [
+            k for k, min_km in ((13, 15), (21, 30), (34, 45)) if lap_km >= min_km
         ]
-        self._base = base_m
-        grid = [self._unit(i / 400) for i in range(401)]
+        self._harmonics = [
+            (k, rng.uniform(0.35, 1.0) / k, rng.uniform(0, 2 * math.pi)) for k in orders
+        ]
+        grid = [self._unit(i / 800) for i in range(801)]
         unit_gain = sum(max(0.0, b - a) for a, b in pairwise(grid))
         self._amplitude = total_gain_m / (laps * unit_gain) if unit_gain > 0 and laps else 0.0
+        self._offset = base_m - self._amplitude * min(grid)
         self._laps = laps
 
     def _unit(self, s: float) -> float:
@@ -673,7 +689,7 @@ class _AltitudeProfile:
 
     def at(self, fraction: float) -> float:
         lap_pos = (fraction * self._laps) % 1.0
-        return self._base + self._amplitude * self._unit(lap_pos)
+        return self._offset + self._amplitude * self._unit(lap_pos)
 
 
 def _interpolate_route(route: Route, fraction: float, laps: int) -> list[float]:
@@ -727,7 +743,11 @@ def build_detail_and_streams(
 
     laps = max(1, round(total_dist / route.length_m)) if route else 1
     terrain = _AltitudeProfile(
-        rng, route.base_altitude_m if route else 0.0, float(summary["total_elevation_gain"]), laps
+        rng,
+        route.base_altitude_m if route else 0.0,
+        float(summary["total_elevation_gain"]),
+        laps,
+        route.length_m if route else 0.0,
     )
     # Speed response to gradient: riders lose/gain far more speed on climbs/descents.
     grade_sensitivity, grade_floor, grade_cap = (
