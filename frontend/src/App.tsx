@@ -12,6 +12,7 @@ import { fetchAuthStatus, triggerSync } from './api/client';
 import { ErrorBanner } from './components/ui';
 import { type Tab, useHashRoute } from './hooks/useHashRoute';
 import type { AuthStatusResponse } from './types/api';
+import { ActivitiesView } from './views/ActivitiesView';
 import { OverviewView } from './views/OverviewView';
 
 interface TabConfig {
@@ -235,7 +236,16 @@ export function App() {
             />
           )}
 
-          {tab !== 'overview' && (
+          {tab === 'activities' && route.activityId === null && (
+            <ActivitiesView
+              windowDays={windowDays}
+              refreshKey={refreshKey}
+              onLoaded={refreshStatus}
+              onOpenActivity={(id) => navigate({ tab: 'activities', activityId: id })}
+            />
+          )}
+
+          {(tab === 'analytics' || tab === 'brief' || route.activityId !== null) && (
             <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
               <SlidersHorizontal className="w-6 h-6 mx-auto text-slate-400 mb-2" />
               This view is being built in the next surgical PR.
