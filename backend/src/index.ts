@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { config } from './config.js';
 import { logger } from './logger.js';
 import { authRouter } from './routes/auth.js';
+import { dashboardRouter } from './routes/dashboard.js';
 import { StravaAuthError } from './strava/auth.js';
 import { StravaApiError } from './strava/client.js';
 
@@ -28,6 +29,7 @@ export function createApp(): express.Express {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api', dashboardRouter);
 
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof ZodError) {
