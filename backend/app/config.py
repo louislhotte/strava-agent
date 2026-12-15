@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ROOT_ENV_PATH = REPO_ROOT / ".env"
+DEFAULT_TOKEN_STORE = REPO_ROOT / "backend" / ".strava_session.json"
 
 
 class Settings(BaseSettings):
@@ -35,6 +36,8 @@ class Settings(BaseSettings):
     strava_api_base_url: str = "https://www.strava.com/api/v3"
     strava_oauth_token_url: str = "https://www.strava.com/oauth/token"
     strava_oauth_authorize_url: str = "https://www.strava.com/oauth/authorize"
+    # Where rotated OAuth tokens are persisted (git-ignored). Set to "off" to disable.
+    strava_token_store_path: Path | None = DEFAULT_TOKEN_STORE
 
     athlete_max_hr: int = Field(default=192, ge=120, le=230)
     athlete_resting_hr: int = Field(default=50, ge=30, le=100)
@@ -52,6 +55,12 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("strava_token_store_path", mode="before")
+    @classmethod
+    def _empty_path_disables_store(cls, value: object) -> object:
+        disabled = {"", "off", "none", "false"}
+        return None if isinstance(value, str) and value.strip().lower() in disabled else value
 
     @property
     def strava_configured(self) -> bool:

@@ -1,5 +1,7 @@
 # Environment & secrets
 .env
+.strava_session.json
+.strava_session.tmp
 .env.*
 !.env.example
 *.pem
