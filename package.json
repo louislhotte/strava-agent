@@ -4,7 +4,6 @@
   "version": "0.2.0",
   "description": "Monorepo for Strava training telemetry dashboard and deterministic coaching engine",
   "workspaces": [
-    "backend",
     "frontend"
   ],
   "scripts": {
