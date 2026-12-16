@@ -2,45 +2,49 @@
 
 [![CI](https://github.com/louislhotte/strava-agent/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/louislhotte/strava-agent/actions/workflows/ci.yml?query=branch%3Amain)
 
-A local Strava training dashboard: athlete stats and activities from the **Strava API v3**,
-deterministic sports-science analytics (CTL/ATL/TSB, ACWR, HR zones, aerobic efficiency),
-and rule-based coaching feedback. **No AI calls.** When you want an AI's opinion, export a
-Coach Brief (Markdown or JSON) and paste it into the assistant of your choice.
+A local training dashboard for Strava. It reads your activities from the Strava API v3,
+computes established sports-science metrics (CTL/ATL/TSB, ACWR, HR zones, aerobic
+efficiency), and turns them into rule-based coaching feedback. Everything runs on your
+machine, and the app makes no AI calls.
 
-![Training overview](demo/screenshots/10-overview-final-fastapi-demo.png)
+![Training overview: KPI tiles and performance management chart](demo/screenshots/overview-hero.png)
 
-- **Monorepo:** `frontend/` React 19 + TypeScript + Vite + Tailwind v4 + Recharts + Leaflet ·
-  `backend/` FastAPI + httpx + Pydantic (Python ≥ 3.11, managed with `uv`)
-- **Live mode:** OAuth2 authorization-code flow, automatic token refresh, rotated tokens
-  persisted locally, rate-limit tracking with a local guard that stops before Strava would
-  return HTTP 429
-- **Demo Mode:** works with no API key. An in-process mock of the Strava API serves 400 days
-  of realistic training data in Strava's exact JSON schemas, so demo and live use the same
-  client code
+- **Transparent analytics:** each feedback signal shows the metric, threshold, and formula
+  behind it.
+- **Demo Mode:** no API key needed. An in-process mock of the Strava API serves 400 days of
+  training data in Strava's JSON schemas, through the same client code as live mode.
+- **Live mode:** OAuth2 with automatic token refresh, persisted token rotation, and a
+  rate-limit guard that stops before Strava returns HTTP 429.
+- **Coach Brief:** export a Markdown or JSON summary to paste into any AI assistant.
 
-## Quick start (Demo Mode, no Strava key needed)
+**Stack:** React 19, TypeScript, Vite, Tailwind v4, Recharts, Leaflet · FastAPI, httpx,
+Pydantic (Python ≥ 3.11, managed with `uv`).
 
-Prerequisites: Node ≥ 20, [uv](https://docs.astral.sh/uv/), and `make`.
+## Quick start
+
+Requires Node ≥ 20, [uv](https://docs.astral.sh/uv/), and `make`.
 
 ```bash
 make install   # uv sync (backend) + npm install (frontend)
 make dev       # FastAPI on :8000, Vite on :5173
 ```
 
-Open <http://localhost:5173>. The interactive API docs are at <http://localhost:8000/docs>.
+Open <http://localhost:5173>; the app starts in Demo Mode. API docs are at
+<http://localhost:8000/docs>.
 
-## Connect your real Strava account
+## Connect Strava
 
-1. Create an API application at <https://www.strava.com/settings/api> and set
-   **Authorization Callback Domain** to `localhost`.
-2. `cp .env.example .env`, then set `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`.
+1. Create an API application at <https://www.strava.com/settings/api> with
+   **Authorization Callback Domain** set to `localhost`.
+2. Run `cp .env.example .env` and set `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`.
 3. Restart `make dev`, open **Strava Connection**, and click **Connect with Strava**.
-   Approve the `activity:read_all` scope; you are sent back to the dashboard in live mode.
 
-Tokens refresh automatically 60 s before they expire. Strava rotates refresh tokens, so the
-latest token set is written to `backend/.strava_session.json` (mode `0600`, git-ignored) and
-reused after restarts. **Disconnect** deletes it. If you already have a refresh token, you can
-set `STRAVA_REFRESH_TOKEN` in `.env` instead of using the OAuth flow.
+Rotated tokens are saved to `backend/.strava_session.json` (mode `0600`, git-ignored) and
+reused across restarts; **Disconnect** deletes the file. To skip the OAuth flow, set
+`STRAVA_REFRESH_TOKEN` instead.
+
+<details>
+<summary>Environment variables</summary>
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -52,6 +56,8 @@ set `STRAVA_REFRESH_TOKEN` in `.env` instead of using the OAuth flow.
 | `ATHLETE_MAX_HR` / `ATHLETE_RESTING_HR` | `192` / `50` | Anchors for HR zones and TRIMP |
 | `ATHLETE_THRESHOLD_PACE_SEC_KM` | `255` | Threshold pace (sec/km) |
 | `FRONTEND_URL` | `http://localhost:5173` | CORS origin and post-OAuth redirect |
+
+</details>
 
 ## Architecture
 
@@ -65,25 +71,12 @@ flowchart LR
   API --> ENGINE["Deterministic analytics<br/>load · zones · efficiency · feedback · brief"]
 ```
 
-Demo Mode and live mode share one `StravaApiClient`. In demo mode it gets an
-`httpx.MockTransport` that answers `/athlete`, `/athletes/{id}/stats`, `/athlete/activities`,
-`/activities/{id}`, and `/activities/{id}/streams` with Strava-shaped JSON. That includes
-`resource_state`, `key_by_type` streams, 404/401 fault bodies, the ascending sort Strava uses
-when only `after` is given, and `X-RateLimit-*` headers. Pagination, normalization, caching,
-and quota tracking therefore run the same code against demo and real data.
+Both modes share one `StravaApiClient`. In Demo Mode it is given an `httpx.MockTransport`
+that reproduces Strava's endpoints, sort order, error bodies, and `X-RateLimit-*` headers,
+so pagination, normalization, caching, and quota tracking run the same code path either way.
 
-```
-backend/app/
-  strava/      oauth.py · client.py · rate_limit.py · normalize.py · token_store.py
-  demo/        dataset.py (Strava-schema generator) · transport.py (mock API)
-  analytics/   training_load.py · zones.py · efficiency.py · feedback.py · brief.py
-  routes/      auth.py · dashboard.py          main.py · sources.py · schemas.py
-frontend/src/
-  views/       Overview · Activities · ActivityDetail · Analytics · CoachBrief · Connection
-  components/  charts, map, heatmap, feedback cards, shared UI
-```
-
-## Analytics reference (all deterministic)
+<details>
+<summary>Analytics reference</summary>
 
 | Metric | Formula / rule |
 | --- | --- |
@@ -97,10 +90,10 @@ frontend/src/
 | Pa:Hr decoupling | `(EF₁ − EF₂) / EF₁` between session halves; ≤ 5% = aerobically durable |
 | Weekly ramp | Last completed week vs mean of the 3 weeks before; ≥ 18% triggers a consolidation advisory |
 
-Every feedback signal includes the metric that fired, the threshold, and the formula, so
-each recommendation can be checked by hand.
+</details>
 
-## API
+<details>
+<summary>API endpoints</summary>
 
 | Method | Path | Description |
 | --- | --- | --- |
@@ -115,6 +108,8 @@ each recommendation can be checked by hand.
 | `GET` | `/api/coach-brief?days=7..180` | Zero-AI Coach Brief as Markdown + structured JSON |
 | `POST` | `/api/sync` | Clear the cache and refetch from the active source |
 
+</details>
+
 ## Development
 
 ```bash
@@ -124,30 +119,13 @@ make typecheck   # tsc --noEmit (frontend)
 make build       # production frontend bundle
 ```
 
-CI (GitHub Actions) runs all four on every pull request.
-
-## Demo materials
-
-Milestone screenshots captured during the build, in [`demo/screenshots/`](demo/screenshots):
-
-| # | Milestone |
-| --- | --- |
-| 01 | App shell and backend connection |
-| 02 | Overview: PMC, weekly volume, HR zones |
-| 03 | Deterministic feedback engine |
-| 04 | FastAPI OpenAPI contract |
-| 05 | Activities explorer with route thumbnails |
-| 06 | Activity detail: route map, synced streams, splits |
-| 07 | Analytics: consistency calendar, EF trend, best efforts |
-| 08 | Coach Brief export (Markdown / JSON) |
-| 09 | Strava connection, OAuth, and rate-limit gauges |
-| 10 | Final overview on FastAPI + Demo Mode |
+CI runs all four on every pull request and on every push to `main`. More screenshots are in
+[`demo/screenshots/`](demo/screenshots).
 
 ## Privacy
 
-Analytics run locally. Strava data is fetched only with your token and is never sent to
-any other service. The app makes no AI or LLM calls; the Coach Brief is an explicit,
-user-initiated export.
+Strava data is fetched only with your token, processed locally, and never sent to another
+service. The Coach Brief is an explicit, user-initiated export.
 
 ## License
 
